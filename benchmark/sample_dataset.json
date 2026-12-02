@@ -1,0 +1,145 @@
+[
+  {
+    "id": "cn_1_full",
+    "subject": "Computer Networks",
+    "question": "What is the primary function of the ARP (Address Resolution Protocol)?",
+    "max_marks": 2.0,
+    "reference_answer": "ARP is used to map a known IPv4 address to its corresponding MAC (hardware) address on a local area network by broadcasting an ARP request.",
+    "rubric_points": [
+      "Maps IPv4 address to MAC address",
+      "Operates on a local area network using broadcast request"
+    ],
+    "student_answer": "The primary function of ARP is to find out the MAC address of a device when we already know its IP address by sending a broadcast message on the local network.",
+    "human_marks": 2.0
+  },
+  {
+    "id": "cn_1_partial",
+    "subject": "Computer Networks",
+    "question": "What is the primary function of the ARP (Address Resolution Protocol)?",
+    "max_marks": 2.0,
+    "reference_answer": "ARP is used to map a known IPv4 address to its corresponding MAC (hardware) address on a local area network by broadcasting an ARP request.",
+    "rubric_points": [
+      "Maps IPv4 address to MAC address",
+      "Operates on a local area network using broadcast request"
+    ],
+    "student_answer": "ARP finds addresses on the network.",
+    "human_marks": 0.6
+  },
+  {
+    "id": "cn_2_good",
+    "subject": "Computer Networks",
+    "question": "Differentiate between TCP and UDP. Provide at least three key differences.",
+    "max_marks": 3.0,
+    "reference_answer": "TCP is connection-oriented, reliable with acknowledgments and retransmissions, and slower due to overhead. UDP is connectionless, unreliable with no acknowledgments, and faster for real-time streaming.",
+    "rubric_points": [
+      "TCP is connection-oriented whereas UDP is connectionless",
+      "TCP is reliable with acknowledgments whereas UDP is unreliable",
+      "TCP has higher overhead and is slower whereas UDP is faster for real-time apps"
+    ],
+    "student_answer": "1. TCP is a connection-oriented protocol while UDP is connectionless. 2. TCP is reliable because it sends acknowledgements, whereas UDP does not guarantee delivery. 3. TCP is slower than UDP; UDP is used in live video streaming.",
+    "human_marks": 2.8
+  },
+  {
+    "id": "cn_2_offtopic",
+    "subject": "Computer Networks",
+    "question": "Differentiate between TCP and UDP. Provide at least three key differences.",
+    "max_marks": 3.0,
+    "reference_answer": "TCP is connection-oriented, reliable with acknowledgments and retransmissions, and slower due to overhead. UDP is connectionless, unreliable with no acknowledgments, and faster for real-time streaming.",
+    "rubric_points": [
+      "TCP is connection-oriented whereas UDP is connectionless",
+      "TCP is reliable with acknowledgments whereas UDP is unreliable",
+      "TCP has higher overhead and is slower whereas UDP is faster for real-time apps"
+    ],
+    "student_answer": "HTTP uses port 80 and HTTPS uses port 443 to encrypt web pages in a browser.",
+    "human_marks": 0.2
+  },
+  {
+    "id": "cn_3_partial_layers",
+    "subject": "Computer Networks",
+    "question": "Explain the ISO-OSI Reference Model and briefly describe the seven layers.",
+    "max_marks": 6.0,
+    "reference_answer": "The ISO-OSI model has 7 layers: Physical Layer transmits raw bits over media; Data Link Layer handles node-to-node framing and MAC addressing; Network Layer performs IP routing; Transport Layer provides end-to-end delivery via TCP/UDP; Session Layer manages sessions; Presentation Layer handles encryption and formatting; Application Layer provides user-facing network services.",
+    "rubric_points": [
+      "Physical Layer: raw bits and physical transmission",
+      "Data Link Layer: framing and MAC addresses",
+      "Network Layer: routing packets using IP",
+      "Transport Layer: end-to-end delivery (TCP/UDP)",
+      "Session Layer: maintains communication sessions",
+      "Presentation Layer: data translation, encryption, compression",
+      "Application Layer: interface for user applications like HTTP/SMTP"
+    ],
+    "student_answer": "The ISO-OSI model has 7 layers: 1. Physical Layer deals with cables and raw bits (0s and 1s). 2. Data Link Layer handles node-to-node delivery using MAC addresses. 3. Network Layer routes packets using IP. 4. Transport Layer provides end-to-end delivery with TCP and UDP. 5. Session Layer maintains sessions between applications.",
+    "human_marks": 4.2
+  },
+  {
+    "id": "os_1_deadlock",
+    "subject": "Operating Systems",
+    "question": "List and explain the four necessary Coffman conditions for a deadlock to occur.",
+    "max_marks": 4.0,
+    "reference_answer": "The four necessary conditions for deadlock are: Mutual Exclusion (only one process can use a resource at a time), Hold and Wait (a process holds resources while waiting for others), No Preemption (resources cannot be forcibly taken away), and Circular Wait (a closed chain of processes waits on each other).",
+    "rubric_points": [
+      "Mutual Exclusion: non-shareable resource held by one process",
+      "Hold and Wait: process holds at least one resource while waiting for more",
+      "No Preemption: resources cannot be forcibly reclaimed",
+      "Circular Wait: circular chain of processes waiting for each other"
+    ],
+    "student_answer": "Deadlock happens when four conditions hold simultaneously: Mutual Exclusion means a resource cannot be shared. Hold and Wait means a process keeps its allocated resources while requesting another. No Preemption means resources are released voluntarily. Circular Wait forms a cycle of processes waiting on each other.",
+    "human_marks": 4.0
+  },
+  {
+    "id": "os_2_partial_deadlock",
+    "subject": "Operating Systems",
+    "question": "List and explain the four necessary Coffman conditions for a deadlock to occur.",
+    "max_marks": 4.0,
+    "reference_answer": "The four necessary conditions for deadlock are: Mutual Exclusion (only one process can use a resource at a time), Hold and Wait (a process holds resources while waiting for others), No Preemption (resources cannot be forcibly taken away), and Circular Wait (a closed chain of processes waits on each other).",
+    "rubric_points": [
+      "Mutual Exclusion: non-shareable resource held by one process",
+      "Hold and Wait: process holds at least one resource while waiting for more",
+      "No Preemption: resources cannot be forcibly reclaimed",
+      "Circular Wait: circular chain of processes waiting for each other"
+    ],
+    "student_answer": "Deadlock occurs when processes wait forever. Two conditions are Mutual Exclusion and Circular Wait.",
+    "human_marks": 1.8
+  },
+  {
+    "id": "dbms_1_acid",
+    "subject": "Database Management Systems",
+    "question": "Explain the ACID properties of a database transaction.",
+    "max_marks": 4.0,
+    "reference_answer": "ACID stands for Atomicity (all-or-nothing execution), Consistency (preserves database invariants), Isolation (concurrent transactions do not interfere), and Durability (committed changes survive crashes).",
+    "rubric_points": [
+      "Atomicity: all operations succeed or none are applied",
+      "Consistency: transaction moves database from one valid state to another",
+      "Isolation: concurrent transactions execute independently without interference",
+      "Durability: committed updates persist even after system failure"
+    ],
+    "student_answer": "Atomicity ensures a transaction runs completely or rolls back entirely. Consistency keeps data constraints valid. Isolation prevents concurrent transactions from corrupting each other. Durability guarantees saved data remains intact after a power failure.",
+    "human_marks": 3.9
+  },
+  {
+    "id": "dbms_2_norm",
+    "subject": "Database Management Systems",
+    "question": "What is Second Normal Form (2NF) in relational databases?",
+    "max_marks": 3.0,
+    "reference_answer": "A relation is in 2NF if it is already in First Normal Form (1NF) and contains no partial dependencies, meaning every non-prime attribute is fully functionally dependent on the entire primary key.",
+    "rubric_points": [
+      "Table must already be in First Normal Form (1NF)",
+      "No partial dependency of non-key attributes on part of a composite primary key"
+    ],
+    "student_answer": "For a table to be in 2NF, it must satisfy 1NF first and every non-key column must depend on the whole composite primary key with no partial dependencies.",
+    "human_marks": 3.0
+  },
+  {
+    "id": "dbms_3_blank",
+    "subject": "Database Management Systems",
+    "question": "Define B+ Tree indexing and why databases prefer it over binary search trees.",
+    "max_marks": 3.0,
+    "reference_answer": "A B+ Tree is a balanced multi-way search tree where all data pointers reside in linked leaf nodes, minimizing disk I/O and supporting fast range queries.",
+    "rubric_points": [
+      "Balanced multi-way search tree with high fanout minimizing disk I/O",
+      "All records/pointers stored in linked leaf nodes for fast range scans"
+    ],
+    "student_answer": "",
+    "human_marks": 0.0
+  }
+]
