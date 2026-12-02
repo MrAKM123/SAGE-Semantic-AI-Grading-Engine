@@ -1,60 +1,157 @@
 # SAGE 2.0 — Semantic AI Grading Engine
 
-**SAGE 2.0** is a full-stack AI/ML automated exam grading and human-in-the-loop review platform evolved from the `SAGE_2.0.ipynb` research prototype. It combines **Computer Vision OCR**, **Multi-Signal Sentence-Transformer Semantics**, **Rubric Key-Point Alignment**, and **LLM Examiner Reasoning** into an end-to-end grading workspace.
+**SAGE 2.0** is an end-to-end AI/ML automated exam grading and human-in-the-loop review platform. It takes raw scanned question papers and student answer sheets (images, multi-page PDFs, or text), extracts answers via dual-engine OCR, evaluates conceptual coverage using **Sentence Transformers + Atomic Key-Point Alignment + LLM Examiner Reasoning**, flags uncertain grades for teacher review, and exports styled **PDF Report Cards** and **CSV Gradebooks**.
 
 ---
 
-## Key AI/ML Architecture
+## Why SAGE 2.0? (The ML Insight)
 
-1. **Multi-Modal Document Ingestion & Preprocessing (`sage/ocr.py`)**
-   - Supports **JPG / PNG / WEBP**, **Multi-Page PDFs** (PyMuPDF native text + page rasterization), and **Plain Text**.
-   - OpenCV pipeline: Grayscale -> Non-Local Means Denoising -> Otsu Binarization -> `minAreaRect` Deskew -> Sharpening.
-   - Dual-engine OCR: **EasyOCR** (CUDA / Apple MPS / CPU) + **Tesseract** (optional system binary), ranked by word count, alphanumeric density, and confidence.
+Naive automated graders rely solely on whole-answer cosine similarity (`SBERT(student, reference)`), which often over-credits incomplete answers—for example, listing 5 of 7 OSI layers can still score `~0.85–0.89` whole-text similarity.
 
-2. **Structured Document Parsing & Matching (`sage/parser.py`, `sage/matcher.py`)**
-   - Extracts questions (`q_no`, `text`, `marks`) and student answers using **Groq LLM** with a deterministic **regex fallback** when running offline.
+SAGE 2.0 solves this with a **multi-signal hybrid pipeline**:
 
-3. **Multi-Signal Semantic Scoring (`sage/semantic.py`)**
-   - **Whole-Answer SBERT Similarity:** Cosine similarity using `all-MiniLM-L6-v2` embeddings.
-   - **Atomic Key-Point Semantic Coverage:** Decomposes the reference answer / rubric into atomic key points, encodes each key point and student clause, and computes bipartite max-similarity coverage (prevents inflated scores when key concepts are missing).
-   - **Technical Keyword Recall:** Stopword-filtered domain term recall.
+```mermaid
+flowchart LR
+  A["Scanned Paper / PDF / Text"] --> B["OpenCV Preprocess + Dual OCR (EasyOCR / Tesseract)"]
+  B --> C["LLM / Regex Q&A Parser & Matcher"]
+  C --> D["Whole-Answer SBERT (all-MiniLM-L6-v2)"]
+  C --> E["Atomic Key-Point Coverage Matrix"]
+  C --> F["Technical Keyword Recall"]
+  C --> G["Rubric-Aware Groq LLM Examiner"]
+  D & E & F & G --> H["Calibrated Hybrid Fusion + Review Flagger"]
+  H --> I["Teacher Review UI / PDF Report / CSV Gradebook"]
+```
 
-4. **Hybrid Score Fusion & Human-in-the-Loop Review (`sage/llm_examiner.py`, `sage/grader.py`)**
-   - **Dual-Mode Reference Router:** Mode 1 uses the teacher's answer key; Mode 2 generates an AI model answer when left blank.
-   - **Calibrated Fusion:** Configurable weights (`0.20` SBERT + `0.25` Key-Point Coverage + `0.55` LLM Examiner), off-topic penalty, and **automatic disagreement / low-OCR-confidence flagging** for teacher review.
-   - **Graceful Offline Fallback:** Works end-to-end using local SBERT + Key-Point Coverage even without a `GROQ_API_KEY`.
+### Observed Ablation Benchmark Results (`benchmark/sample_dataset.json`, 10 items)
 
-5. **Quantitative Evaluation Suite (`benchmark/evaluate.py`)**
-   - Ablation benchmark across 10 curated academic Q&A items (Computer Networks, OS, DBMS) reporting **MAE**, **RMSE**, **Pearson $r$**, **Spearman $\rho$**, and **Quadratic Weighted Kappa (QWK)**.
-
-6. **Reporting & Web Dashboard (`api/main.py`, `frontend/`)**
-   - **Exam & Rubric Studio** (OCR paper extraction, AI rubric builder, Question Bank)
-   - **Exam Dashboard** (class KPIs, scanned sheet / text submission, CSV gradebook export)
-   - **Review & Overrides** (side-by-side original/preprocessed sheet preview, editable OCR transcript + re-grade, teacher mark overrides, styled `fpdf2` + `matplotlib` PDF Report Cards)
-   - **AI Playground & ML Benchmark** tabs.
+| Strategy | MAE (lower is better) | RMSE (lower is better) | Pearson $r$ | Spearman $\rho$ | QWK |
+| :--- | :---: | :---: | :---: | :---: | :---: |
+| SBERT Whole-Only Baseline | 0.7630 | 0.9856 | 0.7966 | 0.8303 | 0.6795 |
+| Key-Point Coverage | 0.4230 | 0.6502 | 0.9373 | 0.9483 | 0.6736 |
+| SAGE Multi-Signal Semantic | 0.5330 | 0.6791 | 0.9065 | 0.9152 | 0.7431 |
 
 ---
 
-## Quick Start
+## Project Structure
 
-### 1. Python Environment
+```text
+SAGE/
+├── api/
+│   └── main.py                  # FastAPI REST API + static React UI serving
+├── benchmark/
+│   ├── evaluate.py              # Ablation benchmark (MAE, RMSE, Pearson r, Spearman rho, QWK)
+│   └── sample_dataset.json      # Curated ground-truth Q&A dataset (CN, OS, DBMS)
+├── frontend/                    # React + Vite web dashboard (5 workspaces)
+│   ├── index.html
+│   ├── package.json
+│   └── src/
+│       ├── App.jsx
+│       ├── api.js
+│       ├── styles.css
+│       └── components/
+│           ├── DashboardTab.jsx     # Exam KPIs, sheet/text upload, CSV export
+│           ├── ExamSetupTab.jsx     # OCR paper extraction, rubric studio, Question Bank
+│           ├── ReviewTab.jsx        # Side-by-side sheet modal, OCR editor, teacher overrides
+│           ├── QuickGradeTab.jsx    # Live playground with tunable fusion weights
+│           └── BenchmarkTab.jsx     # Interactive ML benchmark runner
+├── sage/                        # Core Python AI/ML package
+│   ├── config.py                # Pydantic settings & weights
+│   ├── schemas.py               # Pydantic data contracts
+│   ├── ocr.py                   # OpenCV preprocessing + PyMuPDF + EasyOCR + Tesseract
+│   ├── parser.py                # Structured Q&A extraction (Groq LLM + regex fallback)
+│   ├── matcher.py               # Question-to-answer pairing & blank detection
+│   ├── semantic.py              # SBERT embeddings, clause key-point coverage, keyword recall
+│   ├── llm_examiner.py          # Dual-mode reference generator + LLM / offline examiner
+│   ├── grader.py                # Score fusion, off-topic penalty, review flagging
+│   ├── exporter.py              # fpdf2 PDF Report Cards + matplotlib charts + CSV export
+│   ├── db.py                    # SQLite persistence (exams, question bank, submissions)
+│   └── pipeline.py              # End-to-end grading, re-grading, and override orchestrator
+├── samples/
+│   ├── generate_samples.py      # Generates sample question paper & answer sheet PNGs
+│   ├── sample_question_paper.png
+│   └── sample_answer_sheet.png
+├── tests/
+│   ├── test_engine.py           # Core ML, OCR preprocessing, and parser unit tests
+│   └── test_api.py              # FastAPI end-to-end integration tests
+├── .env.example                 # Environment variable template
+├── pyproject.toml               # Pytest & project metadata
+├── requirements.txt             # Python dependencies
+└── run.sh                       # Single-command production launcher
+```
+
+---
+
+## Full Local Setup Guide
+
+### 1. Prerequisites
+
+* **Python 3.9+** (tested on Python 3.9.6, macOS Apple Silicon `mps:0` & CPU; works on Linux/Windows too)
+* **Node.js 18+** & `npm` (for building or developing the React frontend)
+* **Git**
+* *(Optional)* **Tesseract OCR** binary for dual-engine printed OCR alongside EasyOCR:
+  * **macOS:** `brew install tesseract`
+  * **Ubuntu / Debian:** `sudo apt-get update && sudo apt-get install -y tesseract-ocr tesseract-ocr-eng`
+  * **Windows:** Install from UB Mannheim Tesseract builds and add it to `PATH`.
+* *(Optional)* A free **Groq API Key** from [console.groq.com](https://console.groq.com) for live LLM parsing, Mode 2 AI model answer generation, and detailed examiner feedback. *(Without a key, SAGE runs cleanly in offline SBERT + Key-Point Coverage mode.)*
+
+---
+
+### 2. Clone the Repository
+
+```bash
+git clone https://github.com/MrAKM123/SAGE-Semantic-AI-Grading-Engine.git
+cd SAGE-Semantic-AI-Grading-Engine
+```
+
+---
+
+### 3. Set Up the Python Environment
+
+**macOS / Linux:**
 ```bash
 python3 -m venv .venv
 source .venv/bin/activate
+pip install --upgrade pip
 pip install -r requirements.txt
 ```
-*(Optional)* Install Tesseract OCR for dual-engine printed text support:
-```bash
-brew install tesseract
+
+**Windows (PowerShell):**
+```powershell
+python -m venv .venv
+.venv\Scripts\Activate.ps1
+python -m pip install --upgrade pip
+pip install -r requirements.txt
 ```
 
-### 2. Configure Environment (Optional for Groq LLM Mode)
+*(First run note: `sentence-transformers` downloads `all-MiniLM-L6-v2` (~90 MB) into `./models/`, and EasyOCR downloads English recognition weights when you process your first image.)*
+
+---
+
+### 4. Configure Environment Variables
+
+Copy `.env.example` to `.env` and edit as needed:
+
 ```bash
 cp .env.example .env
-# Add GROQ_API_KEY=... in .env to enable live Groq LLM parsing & examiner feedback
 ```
 
-### 3. Build Frontend
+Available settings in `.env`:
+
+| Variable | Default | Description |
+| :--- | :--- | :--- |
+| `GROQ_API_KEY` | *(empty)* | Groq API key. Leave blank for offline SBERT + Key-Point mode. |
+| `SAGE_LLM_MODEL` | `llama-3.1-8b-instant` | Groq chat model used for parsing, AI reference keys, and grading. |
+| `SAGE_LLM_TIMEOUT` | `30` | Timeout in seconds for LLM requests. |
+| `SAGE_EMBED_MODEL` | `all-MiniLM-L6-v2` | Sentence-Transformer model for semantic similarity & key-point matching. |
+| `SAGE_WEIGHT_SBERT` | `0.20` | Weight for whole-answer SBERT cosine similarity. |
+| `SAGE_WEIGHT_KEYPOINT` | `0.25` | Weight for atomic key-point semantic coverage. |
+| `SAGE_WEIGHT_LLM` | `0.55` | Weight for LLM examiner score (when LLM is enabled). |
+| `SAGE_DATA_DIR` | `./data` | Directory for SQLite database (`sage.db`), uploads, processed images, PDFs, and CSVs. |
+
+---
+
+### 5. Build the React Frontend
+
 ```bash
 cd frontend
 npm install
@@ -62,24 +159,103 @@ npm run build
 cd ..
 ```
 
-### 4. Run Application
+This creates `frontend/dist/`, which FastAPI automatically serves at `http://127.0.0.1:8000`.
+
+---
+
+## Running SAGE 2.0
+
+### Option A: Single-Command Launch (Recommended)
+
 ```bash
 chmod +x run.sh
 ./run.sh
 ```
-Open **http://127.0.0.1:8000** in your browser.
+Or directly with `uvicorn`:
+```bash
+source .venv/bin/activate
+uvicorn api.main:app --host 127.0.0.1 --port 8000 --reload
+```
+Open **http://127.0.0.1:8000** in your browser (API docs available at **http://127.0.0.1:8000/docs**).
+
+### Option B: Frontend + Backend Dev Mode (Hot Reload)
+
+Terminal 1 (FastAPI backend on port `8000`):
+```bash
+source .venv/bin/activate
+uvicorn api.main:app --host 127.0.0.1 --port 8000 --reload
+```
+
+Terminal 2 (Vite dev server on port `5173`, proxying `/api` to `:8000`):
+```bash
+cd frontend
+npm run dev
+```
+Open **http://localhost:5173**.
 
 ---
 
-## Run Tests, Sample Generator & ML Benchmark
+## Try It in 2 Minutes (Walkthrough)
+
+1. *(Optional)* Regenerate fresh sample exam images anytime:
+   ```bash
+   python samples/generate_samples.py
+   ```
+   This writes `samples/sample_question_paper.png` and `samples/sample_answer_sheet.png`.
+2. Open **http://127.0.0.1:8000** -> **Exam & Rubric Studio**:
+   * Upload `samples/sample_question_paper.png` and click **Extract Questions via OCR**, or edit the pre-filled Computer Networks exam questions & rubric points.
+   * Click **Auto-Generate Key & Rubric** on any question without a reference answer, then click **Create Exam**.
+3. Switch to **Exam Dashboard**:
+   * Enter a student name/roll, upload `samples/sample_answer_sheet.png` (or paste answers in **Quick Text Submission**), and click **Upload & Grade Sheet**.
+4. Click **Review / Override** on the graded row to open **Review & Overrides**:
+   * Inspect the original and OpenCV-preprocessed images in the modal viewer.
+   * Fix any OCR misreads in **Editable OCR Transcript** and click **Re-parse & Re-grade**.
+   * Adjust marks/comments manually if needed and download the **PDF Report Card** or **CSV Gradebook**.
+5. Explore **AI Playground** (tune SBERT / Key-Point / LLM sliders live) and **ML Benchmark** (run the ground-truth ablation comparison).
+
+---
+
+## Testing & Benchmarking
 
 ```bash
-# Generate sample question paper & answer sheet PNGs in samples/
-python samples/generate_samples.py
+source .venv/bin/activate
 
 # Run unit & API integration tests
-pytest -v
+python -m pytest -v
 
-# Run quantitative ML ablation benchmark
+# Run quantitative ML benchmark (offline semantic strategies)
 python -m benchmark.evaluate
+
+# Include live Groq LLM Hybrid strategy in benchmark (requires GROQ_API_KEY in .env)
+python -m benchmark.evaluate --llm
 ```
+
+---
+
+## Key API Endpoints
+
+| Method & Path | Purpose |
+| :--- | :--- |
+| `GET /api/health` | Engine status, active models, LLM & Tesseract availability |
+| `POST /api/exams/extract-questions` | OCR + structured question extraction from uploaded PDF/image(s) |
+| `POST /api/exams/generate-rubric` | Generate model answer & atomic rubric points |
+| `GET /api/exams`, `POST /api/exams` | List or create exams |
+| `POST /api/exams/{exam_id}/submissions/upload` | Upload scanned answer sheet(s) and grade |
+| `POST /api/exams/{exam_id}/submissions/text` | Grade raw text or per-question answer map |
+| `POST /api/submissions/{submission_id}/regrade` | Re-parse & re-grade after editing OCR transcript or weights |
+| `POST /api/submissions/{submission_id}/override` | Save human teacher mark/comment override |
+| `GET /api/submissions/{submission_id}/pdf` | Download styled PDF report card with analytics chart |
+| `GET /api/exams/{exam_id}/csv` | Export class-wide CSV gradebook |
+| `POST /api/quick-grade` | Instant single Q&A evaluation |
+| `POST /api/benchmark/run` | Run ablation benchmark and return metrics |
+
+---
+
+## Ideas to Build On Top of SAGE 2.0
+
+If you're forking or getting inspired by this project, here are great directions to extend it:
+* **Vision-LLM OCR Fallback:** Route low-confidence handwritten regions (`ocr_confidence < 0.55`) to a multimodal vision model (e.g. Gemini / Llama Vision) for tough cursive handwriting, diagrams, or mathematical equations.
+* **Cross-Encoder / NLI Contradiction Detection:** Add a cross-encoder or Natural Language Inference model (e.g. `cross-encoder/nli-deberta-v3-small`) to detect factually inverted student statements that share high cosine similarity with the reference.
+* **Domain-Specific Embedding Models:** Swap `SAGE_EMBED_MODEL` in `.env` to `BAAI/bge-base-en-v1.5` or a fine-tuned domain model for Law, Medicine, or STEM.
+* **LMS Integration & Batch ZIP Grading:** Add a background worker queue (Celery / RQ) for grading 100+ PDFs at once and syncing scores to Google Classroom, Canvas, or Moodle.
+* **Dockerization:** Package Python + Tesseract + built Vite assets into a single `Dockerfile` for one-click cloud deployment.
