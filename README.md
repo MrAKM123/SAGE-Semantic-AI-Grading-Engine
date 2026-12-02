@@ -1,5 +1,11 @@
 # SAGE 2.0 — Semantic AI Grading Engine
 
+[![Live Demo](https://img.shields.io/badge/Live%20Demo-SAGE%202.0%20App-2563eb?style=for-the-badge)](https://sage-semantic-grading-engine.onrender.com)
+[![API Docs](https://img.shields.io/badge/FastAPI-Swagger%20Docs-059669?style=for-the-badge)](https://sage-semantic-grading-engine.onrender.com/docs)
+
+> **Live Deployment:** **[https://sage-semantic-grading-engine.onrender.com](https://sage-semantic-grading-engine.onrender.com)**  
+> *(Hosted on Render Free Tier — if the app was idle for 15+ minutes, please allow ~30–50 seconds for the first request to wake up.)*
+
 **SAGE 2.0** is an end-to-end AI/ML automated exam grading and human-in-the-loop review platform. It takes raw scanned question papers and student answer sheets (images, multi-page PDFs, or text), extracts answers via dual-engine OCR, evaluates conceptual coverage using **Sentence Transformers + Atomic Key-Point Alignment + LLM Examiner Reasoning**, flags uncertain grades for teacher review, and exports styled **PDF Report Cards** and **CSV Gradebooks**.
 
 ---
@@ -28,7 +34,8 @@ flowchart LR
 | :--- | :---: | :---: | :---: | :---: | :---: |
 | SBERT Whole-Only Baseline | 0.7630 | 0.9856 | 0.7966 | 0.8303 | 0.6795 |
 | Key-Point Coverage | 0.4230 | 0.6502 | 0.9373 | 0.9483 | 0.6736 |
-| SAGE Multi-Signal Semantic | 0.5330 | 0.6791 | 0.9065 | 0.9152 | 0.7431 |
+| SAGE Multi-Signal Semantic | 0.5370 | 0.6829 | 0.9052 | 0.9152 | 0.7774 |
+| **SAGE Full Hybrid (Semantic + Groq LLM)** | **0.5200** | **0.7280** | **0.9392** | **0.8511** | **0.8921** |
 
 ---
 
