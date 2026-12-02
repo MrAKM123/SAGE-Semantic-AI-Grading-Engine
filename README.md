@@ -140,7 +140,7 @@ Available settings in `.env`:
 | Variable | Default | Description |
 | :--- | :--- | :--- |
 | `GROQ_API_KEY` | *(empty)* | Groq API key. Leave blank for offline SBERT + Key-Point mode. |
-| `SAGE_LLM_MODEL` | `llama-3.1-8b-instant` | Groq chat model used for parsing, AI reference keys, and grading. |
+| `SAGE_LLM_MODEL` | `openai/gpt-oss-20b` | Groq chat model used for parsing, AI reference keys, and grading. |
 | `SAGE_LLM_TIMEOUT` | `30` | Timeout in seconds for LLM requests. |
 | `SAGE_EMBED_MODEL` | `all-MiniLM-L6-v2` | Sentence-Transformer model for semantic similarity & key-point matching. |
 | `SAGE_WEIGHT_SBERT` | `0.20` | Weight for whole-answer SBERT cosine similarity. |

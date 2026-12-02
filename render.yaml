@@ -9,6 +9,6 @@ services:
       - key: GROQ_API_KEY
         sync: false
       - key: SAGE_LLM_MODEL
-        value: llama-3.1-8b-instant
+        value: openai/gpt-oss-20b
       - key: SAGE_EMBED_MODEL
         value: all-MiniLM-L6-v2
