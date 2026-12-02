@@ -1,0 +1,45 @@
+# Lightweight multi-stage Dockerfile for 512 MB free tiers (Render Free / Railway / Fly.io)
+# Uses ONNX FastEmbed + Tesseract + Groq Vision OCR instead of heavy PyTorch/EasyOCR
+FROM node:20-alpine AS frontend-builder
+WORKDIR /app/frontend
+COPY frontend/package*.json ./
+RUN npm ci
+COPY frontend/ ./
+RUN npm run build
+
+FROM python:3.11-slim
+
+ENV PYTHONDONTWRITEBYTECODE=1 \
+    PYTHONUNBUFFERED=1 \
+    PIP_NO_CACHE_DIR=1 \
+    PORT=10000 \
+    MPLCONFIGDIR=/tmp/matplotlib \
+    SAGE_DATA_DIR=/app/data \
+    SAGE_MODELS_DIR=/app/models
+
+RUN apt-get update && apt-get install -y --no-install-recommends \
+    tesseract-ocr \
+    tesseract-ocr-eng \
+    libgl1 \
+    libglib2.0-0 \
+    && rm -rf /var/lib/apt/lists/*
+
+WORKDIR /app
+
+COPY requirements-cloud.txt ./
+RUN pip install --upgrade pip && pip install -r requirements-cloud.txt
+
+COPY sage/ ./sage/
+COPY api/ ./api/
+COPY benchmark/ ./benchmark/
+COPY samples/ ./samples/
+COPY pyproject.toml ./
+COPY --from=frontend-builder /app/frontend/dist ./frontend/dist
+
+RUN mkdir -p /app/data /app/models /tmp/matplotlib && \
+    python -c "import nltk; [nltk.download(p, download_dir='/app/models/nltk_data', quiet=True) for p in ('punkt', 'punkt_tab', 'stopwords')]" && \
+    python -c "from sage.semantic import get_sbert_model; get_sbert_model()"
+
+EXPOSE 10000
+
+CMD ["sh", "-c", "uvicorn api.main:app --host 0.0.0.0 --port ${PORT:-10000}"]

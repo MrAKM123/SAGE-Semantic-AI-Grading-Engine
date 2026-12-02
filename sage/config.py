@@ -15,6 +15,7 @@ class Settings(BaseSettings):
 
     groq_api_key: str = ""
     sage_llm_model: str = "llama-3.1-8b-instant"
+    sage_vision_model: str = "meta-llama/llama-4-scout-17b-16e-instruct"
     sage_llm_timeout: int = 30
     sage_embed_model: str = "all-MiniLM-L6-v2"
 

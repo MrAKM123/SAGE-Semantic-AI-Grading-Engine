@@ -2,13 +2,13 @@
 
 from __future__ import annotations
 
+import importlib.util
 import logging
 import re
 from typing import List, Optional
 
 import nltk
 import numpy as np
-import torch
 from sklearn.metrics.pairwise import cosine_similarity
 
 from sage.config import settings
@@ -16,7 +16,8 @@ from sage.schemas import KeyPointMatch, SemanticBreakdown
 
 logger = logging.getLogger(__name__)
 
-_SBERT_MODEL = None
+_EMBED_BACKEND = None
+_EMBED_BACKEND_TYPE = None
 _STOPWORDS = None
 _NLTK_INITIALIZED = False
 
@@ -59,28 +60,57 @@ def _get_stopwords() -> set[str]:
     return _STOPWORDS
 
 
-def get_sbert_model():
-    """Lazy-load and cache the SentenceTransformer model."""
-    global _SBERT_MODEL
-    if _SBERT_MODEL is None:
-        from sentence_transformers import SentenceTransformer
+class _FastEmbedWrapper:
+    """Adapter exposing a SentenceTransformer-compatible .encode() API over ONNX FastEmbed."""
 
+    def __init__(self, model_name: str, cache_dir: str):
+        from fastembed import TextEmbedding
+
+        hf_name = model_name if "/" in model_name else f"sentence-transformers/{model_name}"
+        self._model = TextEmbedding(model_name=hf_name, cache_dir=cache_dir)
+
+    def encode(self, texts: List[str], convert_to_numpy: bool = True, normalize_embeddings: bool = True):
+        vecs = np.array(list(self._model.embed(texts)), dtype=np.float32)
+        if normalize_embeddings and len(vecs) > 0:
+            norms = np.linalg.norm(vecs, axis=1, keepdims=True)
+            vecs = vecs / np.maximum(norms, 1e-12)
+        return vecs
+
+
+def get_sbert_model():
+    """Lazy-load embedding model: prefers SentenceTransformer if installed, otherwise ONNX FastEmbed."""
+    global _EMBED_BACKEND, _EMBED_BACKEND_TYPE
+    if _EMBED_BACKEND is None:
         settings.ensure_dirs()
-        device = "cuda" if torch.cuda.is_available() else ("mps" if hasattr(torch.backends, "mps") and torch.backends.mps.is_available() else "cpu")
-        try:
-            _SBERT_MODEL = SentenceTransformer(
-                settings.sage_embed_model,
-                cache_folder=str(settings.sage_models_dir),
-                device=device,
-                local_files_only=True,
+        if importlib.util.find_spec("sentence_transformers") is not None and importlib.util.find_spec("torch") is not None:
+            import torch
+            from sentence_transformers import SentenceTransformer
+
+            device = (
+                "cuda"
+                if torch.cuda.is_available()
+                else ("mps" if hasattr(torch.backends, "mps") and torch.backends.mps.is_available() else "cpu")
             )
-        except Exception:
-            _SBERT_MODEL = SentenceTransformer(
-                settings.sage_embed_model,
-                cache_folder=str(settings.sage_models_dir),
-                device=device,
-            )
-    return _SBERT_MODEL
+            try:
+                _EMBED_BACKEND = SentenceTransformer(
+                    settings.sage_embed_model,
+                    cache_folder=str(settings.sage_models_dir),
+                    device=device,
+                    local_files_only=True,
+                )
+            except Exception:
+                _EMBED_BACKEND = SentenceTransformer(
+                    settings.sage_embed_model,
+                    cache_folder=str(settings.sage_models_dir),
+                    device=device,
+                )
+            _EMBED_BACKEND_TYPE = "sentence_transformers"
+        elif importlib.util.find_spec("fastembed") is not None:
+            _EMBED_BACKEND = _FastEmbedWrapper(settings.sage_embed_model, str(settings.sage_models_dir))
+            _EMBED_BACKEND_TYPE = "fastembed"
+        else:
+            raise RuntimeError("No embedding backend installed (install sentence-transformers or fastembed)")
+    return _EMBED_BACKEND
 
 
 def split_into_clauses(text: str) -> List[str]:

@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import base64
+import importlib.util
 import logging
 import re
 import shutil
@@ -12,8 +14,6 @@ from typing import List, Optional, Tuple
 import cv2
 import fitz  # PyMuPDF
 import numpy as np
-import pytesseract
-import torch
 
 from sage.config import settings
 from sage.schemas import OCRResult
@@ -23,12 +23,22 @@ logger = logging.getLogger(__name__)
 _EASYOCR_READER = None
 
 
+def easyocr_available() -> bool:
+    """Return True if easyocr and torch are installed."""
+    return importlib.util.find_spec("easyocr") is not None and importlib.util.find_spec("torch") is not None
+
+
 def _get_device_gpu() -> bool:
     """Return True if CUDA or Apple MPS acceleration is available for EasyOCR."""
-    if torch.cuda.is_available():
-        return True
-    if hasattr(torch.backends, "mps") and torch.backends.mps.is_available():
-        return True
+    try:
+        import torch
+
+        if torch.cuda.is_available():
+            return True
+        if hasattr(torch.backends, "mps") and torch.backends.mps.is_available():
+            return True
+    except Exception:
+        pass
     return False
 
 
@@ -49,8 +59,43 @@ def get_easyocr_reader():
 
 
 def tesseract_available() -> bool:
-    """Check whether the tesseract system binary is installed."""
-    return shutil.which("tesseract") is not None
+    """Check whether the tesseract system binary and pytesseract are installed."""
+    return shutil.which("tesseract") is not None and importlib.util.find_spec("pytesseract") is not None
+
+
+def _groq_vision_ocr(image_path: str | Path) -> str:
+    """Fallback multimodal Vision-LLM OCR via Groq when GROQ_API_KEY is configured."""
+    if not settings.groq_api_key:
+        return ""
+    try:
+        from groq import Groq
+
+        img_bytes = Path(image_path).read_bytes()
+        b64 = base64.b64encode(img_bytes).decode("utf-8")
+        ext = Path(image_path).suffix.lower().lstrip(".") or "png"
+        mime = "image/jpeg" if ext in ("jpg", "jpeg") else f"image/{ext}"
+        client = Groq(api_key=settings.groq_api_key, timeout=settings.sage_llm_timeout)
+        resp = client.chat.completions.create(
+            model=settings.sage_vision_model,
+            messages=[
+                {
+                    "role": "user",
+                    "content": [
+                        {
+                            "type": "text",
+                            "text": "Transcribe all printed and handwritten text from this exam page verbatim. Preserve question numbers (Q1, Ans 1, etc.). Return ONLY the transcribed text.",
+                        },
+                        {"type": "image_url", "image_url": {"url": f"data:{mime};base64,{b64}"}},
+                    ],
+                }
+            ],
+            temperature=0.0,
+            max_tokens=2048,
+        )
+        return _clean_ocr_text(resp.choices[0].message.content or "")
+    except Exception as exc:
+        logger.warning("Groq Vision OCR failed on %s: %s", image_path, exc)
+        return ""
 
 
 def _clean_ocr_text(text: str) -> str:
@@ -150,12 +195,14 @@ def extract_text_from_image(
 
     if engine in ("tesseract", "auto") and tesseract_available():
         try:
+            import pytesseract
+
             raw_tess = pytesseract.image_to_string(processed, config="--psm 6 --oem 3")
             tess_text = _clean_ocr_text(raw_tess)
         except Exception as exc:
             logger.warning("Tesseract failed on %s: %s", image_path, exc)
 
-    if engine in ("easyocr", "auto"):
+    if engine in ("easyocr", "auto") and easyocr_available():
         try:
             reader = get_easyocr_reader()
             results = reader.readtext(str(image_path))
@@ -168,26 +215,37 @@ def extract_text_from_image(
         except Exception as exc:
             logger.warning("EasyOCR failed on %s: %s", image_path, exc)
 
+    vision_text = ""
+    if (engine == "vision") or (engine == "auto" and not easy_text and settings.groq_api_key):
+        vision_text = _groq_vision_ocr(image_path)
+
     if engine == "tesseract":
         final_text, engine_used = tess_text, "tesseract"
     elif engine == "easyocr":
         final_text, engine_used = easy_text, "easyocr"
+    elif engine == "vision":
+        final_text, engine_used = vision_text, "groq_vision"
     else:
-        tess_score = _text_quality_score(tess_text, conf=0.72)
-        easy_score = _text_quality_score(easy_text, conf=easy_conf or 0.65)
-        if tess_text and tess_score >= easy_score:
-            final_text, engine_used = tess_text, "tesseract"
-        elif easy_text:
-            final_text, engine_used = easy_text, "easyocr"
+        candidates = []
+        if tess_text:
+            candidates.append((_text_quality_score(tess_text, conf=0.72), tess_text, "tesseract"))
+        if easy_text:
+            candidates.append((_text_quality_score(easy_text, conf=easy_conf or 0.65), easy_text, "easyocr"))
+        if vision_text:
+            candidates.append((_text_quality_score(vision_text, conf=0.85), vision_text, "groq_vision"))
+        if candidates:
+            candidates.sort(key=lambda item: item[0], reverse=True)
+            _, final_text, engine_used = candidates[0]
         else:
-            final_text, engine_used = tess_text, "tesseract"
+            final_text, engine_used = "", "none"
 
+    conf_out = easy_conf if engine_used == "easyocr" else (0.85 if engine_used == "groq_vision" else (0.72 if final_text else 0.0))
     return OCRResult(
         text=final_text,
         engine_used=engine_used,
         tess_text=tess_text,
         easy_text=easy_text,
-        confidence=round(easy_conf if engine_used == "easyocr" else max(easy_conf, 0.72 if tess_text else 0.0), 3),
+        confidence=round(conf_out, 3),
         page_count=1,
         processed_image_paths=[str(proc_path)] if proc_path else [],
     )

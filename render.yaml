@@ -1,0 +1,14 @@
+services:
+  - type: web
+    name: sage-semantic-grading-engine
+    runtime: docker
+    dockerfilePath: ./Dockerfile.cloud
+    plan: free
+    healthCheckPath: /api/health
+    envVars:
+      - key: GROQ_API_KEY
+        sync: false
+      - key: SAGE_LLM_MODEL
+        value: llama-3.1-8b-instant
+      - key: SAGE_EMBED_MODEL
+        value: all-MiniLM-L6-v2

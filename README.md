@@ -215,50 +215,33 @@ Open **http://localhost:5173**.
 
 ---
 
-## Free Cloud Deployment (Recommended: Hugging Face Spaces)
+## Free Cloud Deployment (100% Free on Render — No Credit Card Required)
 
-Because SAGE 2.0 runs **PyTorch**, **Sentence-Transformers (`all-MiniLM-L6-v2`)**, and **EasyOCR** in memory, standard `512 MB RAM` free tiers (like Render Free or Fly.io 256 MB) will run out of memory.
+Because Hugging Face Spaces now restricts its Docker SDK to paid PRO plans (only Static HTML/JS is free there), SAGE 2.0 includes a dedicated **lightweight cloud profile** ([requirements-cloud.txt](requirements-cloud.txt), [Dockerfile.cloud](Dockerfile.cloud), [render.yaml](render.yaml)) engineered to fit inside **Render's 512 MB RAM Free Tier** with **no credit card required**:
+* Replaces heavy PyTorch + EasyOCR (`~900 MB` RAM) with **ONNX FastEmbed** (`all-MiniLM-L6-v2` at `~120 MB` RAM), **Tesseract OCR**, and **Groq Vision OCR** (for handwritten sheets when `GROQ_API_KEY` is set).
+* Builds the React frontend automatically in Stage 1 and serves everything from a single FastAPI server.
 
-**Hugging Face Spaces (Docker SDK — CPU Basic)** is **100% free** and provides **2 vCPU + 16 GB RAM + 50 GB disk**, which runs the entire stack (React UI + FastAPI + Tesseract + EasyOCR + PyTorch) comfortably.
+### Step-by-Step: Deploy Free on Render from GitHub
 
-### Deploy to Hugging Face Spaces in 3 Minutes
-
-1. Create a free account on [huggingface.co](https://huggingface.co) and click **New Space**.
-2. Choose:
-   * **Space name:** `sage-semantic-grading-engine`
-   * **License:** `mit`
-   * **Select the Space SDK:** **Docker** -> **Blank**
-   * **Hardware:** **CPU basic (2 vCPU · 16 GB) — Free**
-3. Clone your new Space locally (or push from this repo as a second remote):
-   ```bash
-   git remote add hf https://huggingface.co/spaces/<YOUR_HF_USERNAME>/sage-semantic-grading-engine
-   ```
-4. *(Required by HF Spaces)* Add a Space config header to the top of the Space's `README.md` (or via the HF web UI) with `sdk: docker` and `app_port: 7860`, or copy these lines to the very top of `README.md` in your Space branch:
-   ```yaml
-   ---
-   title: SAGE 2.0 Semantic AI Grading Engine
-   emoji: 📝
-   colorFrom: blue
-   colorTo: indigo
-   sdk: docker
-   app_port: 7860
-   ---
-   ```
-5. Push to the Space:
-   ```bash
-   git push hf main
-   ```
-6. *(Optional)* In your Space's **Settings -> Variables and secrets**, add a **Secret**:
-   * `GROQ_API_KEY` = your Groq API key (for live LLM examiner mode; without it, SAGE still works in offline SBERT + Key-Point mode).
-
-HF Spaces will automatically build the included [Dockerfile](Dockerfile) (React frontend + Python 3.11 + Tesseract + CPU PyTorch + pre-cached SBERT & NLTK) and expose the live web app on your `*.hf.space` URL!
+1. Create a free account at [render.com](https://render.com) and sign in with **GitHub**.
+2. Click **New +** → **Blueprint** (or **Web Service**).
+3. Connect your repository: `MrAKM123/SAGE-Semantic-AI-Grading-Engine`.
+   * If using **Blueprint**, Render automatically reads [render.yaml](render.yaml) and selects the **Free** plan + `Dockerfile.cloud`.
+   * If using **Web Service**, choose **Language: Docker**, set **Dockerfile Path** to `./Dockerfile.cloud`, and choose **Instance Type: Free**.
+4. *(Optional, recommended)* Under **Environment Variables**, add:
+   * `GROQ_API_KEY` = your free key from [console.groq.com](https://console.groq.com) *(enables Groq Vision handwriting OCR + LLM Examiner feedback; without it, SAGE still runs in offline ONNX SBERT + Tesseract mode)*.
+5. Click **Deploy** / **Apply**. Once the build finishes, Render gives you a live `https://*.onrender.com` URL!
 
 ### Run Locally with Docker
 
 ```bash
+# Full PyTorch + EasyOCR + Tesseract image
 docker build -t sage-2 .
 docker run -p 7860:7860 -e GROQ_API_KEY=your_key_here sage-2
-# Open http://localhost:7860
+
+# Or lightweight ONNX cloud image
+docker build -f Dockerfile.cloud -t sage-2-cloud .
+docker run -p 10000:10000 -e GROQ_API_KEY=your_key_here sage-2-cloud
 ```
 
 ---
